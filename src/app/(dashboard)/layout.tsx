@@ -28,7 +28,6 @@ export default function RootLayout({
     return (
         <TooltipProvider>
             <div className={`min-h-screen bg-background ${poppins.variable}`}>
-                <DashboardHeader />
                 {children}
             </div>
             <Toaster />

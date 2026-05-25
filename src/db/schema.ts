@@ -11,6 +11,8 @@ export const users = pgTable("users", {
   name: varchar("name", { length: 255 }),
   password: text("password"),
   image: text("image"),
+  otp: varchar("otp", { length: 6 }),              // OTP store karne ke liye
+  otpExpires: timestamp("otp_expires"),           // OTP expiry ka liye 
   createdAt: timestamp("created_at").defaultNow(),
 });
 

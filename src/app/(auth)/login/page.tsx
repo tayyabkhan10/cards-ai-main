@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -9,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
-
 const GoogleIcon = () => (
   <svg className="h-5 w-5" viewBox="0 0 24 24">
     <path
@@ -31,110 +31,234 @@ const GoogleIcon = () => (
   </svg>
 );
 
+// (GoogleIcon component same rahega...)
+
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+
+  // Forgot Password System States
+  const [isForgotPassword, setIsForgotPassword] = useState(false);
+  const [step, setStep] = useState(1); // Step 1: Send Email, Step 2: Enter OTP & New Password
+  const [otp, setOtp] = useState("");
+  const [newPassword, setNewPassword] = useState("");
 
   const handleEmailLogin = async () => {
     if (!email || !password) {
       toast.error("Email and password are required");
       return;
     }
-
     setIsLoading(true);
-
-    const res = await signIn("credentials", {
-      email,
-      password,
-      redirect: false,
-    });
-
+    const res = await signIn("credentials", { email, password, redirect: false });
     setIsLoading(false);
 
     if (res?.error) {
       toast.error(res.error);
       return;
     }
-
     toast.success("Welcome back!");
     window.location.href = "/dashboard";
   };
+
+  // 1. Send OTP Request
+ // 1. Send OTP Request (Temporarily debug-friendly code)
+const handleSendOTP = async () => {
+  if (!email) {
+    toast.error("Please enter your email address first");
+    return;
+  }
+  setIsLoading(true);
+  try {
+    const res = await fetch("/api/forgot-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+
+    // ✅ Check content-type before parsing
+    const contentType = res.headers.get("content-type");
+    let data;
+    
+    if (contentType?.includes("application/json")) {
+      data = await res.json();
+    } else {
+      // Server returned HTML (error page) or unexpected format
+      const rawText = await res.text();
+      console.error("Non-JSON response:", rawText);
+      throw new Error("Server returned invalid response");
+    }
+
+    if (!res.ok) throw new Error(data.error || "Failed to send OTP");
+    
+    toast.success("Verification code sent to your email!");
+    setStep(2); 
+  } catch (err: any) {
+    console.error("OTP Send Error:", err);
+    toast.error(err.message || "Something went wrong");
+  } finally {
+    setIsLoading(false);
+  }
+};
+
+  // 2. Verify OTP & Reset Password
+  const handleResetPassword = async () => {
+  if (!otp || !newPassword) {
+    toast.error("OTP and New Password are required");
+    return;
+  }
+  setIsLoading(true);
+  try {
+    const res = await fetch("/api/verify-otp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, otp, newPassword }),
+    });
+
+    // ✅ Same content-type check
+    const contentType = res.headers.get("content-type");
+    let data;
+    
+    if (contentType?.includes("application/json")) {
+      data = await res.json();
+    } else {
+      throw new Error("Server returned invalid response");
+    }
+
+    if (!res.ok) throw new Error(data.error || "Reset failed");
+
+    toast.success("Password changed successfully! Please log in.");
+    setIsForgotPassword(false);
+    setStep(1);
+    setPassword("");
+  } catch (err: any) {
+    console.error("Reset Error:", err);
+    toast.error(err.message || "Something went wrong");
+  } finally {
+    setIsLoading(false);
+  }
+};
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-[420px] shadow-elegant border-border/50">
         <CardContent className="px-8 py-8">
-          {/* Header */}
-          <div className="mb-8 text-center">
-            <h1 className="text-2xl font-semibold text-foreground">
-              Welcome back
-            </h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Log in to continue creating cards
-            </p>
-          </div>
+          
+          {/* FORGOT PASSWORD WORKFLOW */}
+          {isForgotPassword ? (
+            <div>
+              <div className="mb-6 text-center">
+                <h1 className="text-2xl font-semibold text-purple-600">Reset Password</h1>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  {step === 1 ? "Enter your email to receive a 6-digit OTP" : "Enter the OTP code and your new password"}
+                </p>
+              </div>
 
-          {/* Google Login */}
-          <Button
-            variant="outline"
-            className="mb-6 h-12 w-full gap-3 text-base"
-            onClick={() => signIn("google", { callbackUrl: "/dashboard" })}
-            disabled={isLoading}
-          >
-            <GoogleIcon />
-            Continue with Google
-          </Button>
+              <div className="space-y-4">
+                {step === 1 ? (
+                  <div className="space-y-2">
+                    <Label>Email Address</Label>
+                    <Input
+                      type="email"
+                      placeholder="you@example.com"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                    />
+                    <Button className="w-full bg-purple-600 text-white mt-2" onClick={handleSendOTP} disabled={isLoading}>
+                      {isLoading ? "Sending..." : "Send Verification Code"}
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <Label>6-Digit OTP</Label>
+                      <Input
+                        type="text"
+                        maxLength={6}
+                        placeholder="123456"
+                        value={otp}
+                        onChange={(e) => setOtp(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>New Password</Label>
+                      <Input
+                        type="password"
+                        placeholder="••••••••"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                      />
+                    </div>
+                    <Button className="w-full bg-purple-600 text-white" onClick={handleResetPassword} disabled={isLoading}>
+                      {isLoading ? "Resetting..." : "Update Password"}
+                    </Button>
+                  </div>
+                )}
 
-          {/* Divider */}
-          <div className="relative mb-6">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-border" />
+                <button 
+                  onClick={() => { setIsForgotPassword(false); setStep(1); }}
+                  className="w-full text-center text-sm text-purple-600 hover:underline mt-4 block"
+                >
+                  Back to Login
+                </button>
+              </div>
             </div>
-            <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-card px-3 text-muted-foreground">OR</span>
+          ) : (
+            /* NORMAL LOGIN WORKFLOW */
+            <div>
+              <div className="mb-8 text-center">
+                <h1 className="text-2xl font-semibold text-purple-600">Welcome back</h1>
+                <p className="mt-2 text-sm text-muted-foreground">Log in to continue creating cards</p>
+              </div>
+
+              <Button
+                variant="outline"
+                className="mb-6 h-12 w-full gap-3 text-base"
+                onClick={() => signIn("google", { callbackUrl: "/dashboard" })}
+                disabled={isLoading}
+              ><GoogleIcon />
+                 Continue with Google
+              </Button>
+
+              <div className="relative mb-6">
+                <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border" /></div>
+                <div className="relative flex justify-center text-xs uppercase">
+                  <span className="bg-card px-3 text-muted-foreground">OR</span>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label>Email</Label>
+                  <Input type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex justify-between items-center">
+                    <Label>Password</Label>
+                    <button 
+                      type="button" 
+                      onClick={() => setIsForgotPassword(true)}
+                      className="text-xs text-purple-600 hover:underline"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+                  <Input type="password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} />
+                </div>
+
+                <Button className="mt-4 h-12 w-full text-base bg-purple-600 text-white" onClick={handleEmailLogin} disabled={isLoading}>
+                  {isLoading ? "Logging in..." : "Log in with email"}
+                </Button>
+              </div>
+
+              <p className="mt-6 text-center text-sm text-muted-foreground">
+                Don't have an account?{" "}
+                <Link href="/signup" className="font-medium text-primary hover:underline">Sign up</Link>
+              </p>
             </div>
-          </div>
+          )}
 
-          {/* Email Login */}
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>Email</Label>
-              <Input
-                type="email"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label>Password</Label>
-              <Input
-                type="password"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
-
-            <Button
-              variant="gradient"
-              className="mt-4 h-12 w-full text-base"
-              onClick={handleEmailLogin}
-              disabled={isLoading}
-            >
-              {isLoading ? "Logging in..." : "Log in with email"}
-            </Button>
-          </div>
-
-          {/* Footer */}
-          <p className="mt-6 text-center text-sm text-muted-foreground">
-            Don’t have an account?{" "}
-            <Link href="/signup" className="font-medium text-primary hover:underline">
-              Sign up
-            </Link>
-          </p>
         </CardContent>
       </Card>
     </div>

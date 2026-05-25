@@ -13,7 +13,6 @@ export async function createCard(data: {
     id: nanoid(),
     ...data,
   };
-
   await db.insert(cards).values(card);
   return card;
 }
